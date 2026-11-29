@@ -5,6 +5,7 @@ import { db, savePlanVersion, saveTemplate } from '../data/db'
 import { nameOf, type LibExercise } from '../data/library'
 import { DAY_TITLES } from '../data/plan'
 import { fmt } from '../logic/progression'
+import { groupLetter, isJoined, normalizeSupersets, setJoin } from '../logic/superset'
 import { DAY_IDS, type DayId, type Plan, type PlanExercise } from '../logic/types'
 import { AltSheet } from './AltSheet'
 import { ExerciseSheet } from './ExerciseSheet'
@@ -17,6 +18,15 @@ function fromLib(l: LibExercise, day: DayId): PlanExercise {
     pid: `d${day}-${Date.now().toString(36)}`, exId: l.id, name: nameOf(l),
     sets: 3, repMin: 8, repMax: 10, rpe: 8, rest: 90, inc: 2.5,
   }
+}
+
+/** „A1“, „B2“ …: Buchstabe der Supersatz-Gruppe und Position darin */
+function ssTag(list: PlanExercise[], i: number): string {
+  const ids: string[] = []
+  list.forEach((e) => { if (e.superset && !ids.includes(e.superset)) ids.push(e.superset) })
+  const g = list[i].superset!
+  const pos = list.slice(0, i).filter((e) => e.superset === g).length
+  return `${groupLetter(ids.indexOf(g))}${pos + 1}`
 }
 
 export function PlanEditor() {
@@ -61,25 +71,36 @@ export function PlanEditor() {
 
       {(tab === '1' || tab === '2' || tab === '3') && (
         <>
-          <p className="muted small" style={{ marginBottom: 0 }}>Tag {tab} · {DAY_TITLES[tab]}</p>
+          <p className="muted small" style={{ marginBottom: 0 }}>Tag {tab} · {DAY_TITLES[tab]}. Zwischen zwei Übungen kannst du einen Supersatz verbinden: Im Training wechseln sich die Übungen ab, die Pause startet erst nach der letzten.</p>
           {days[tab].map((e, i) => (
-            <div className="card" key={e.pid}>
+            <div key={e.pid}>
+            <div className={`card ${e.superset ? 'in-super' : ''}`}>
               <div className="row spread">
                 <div className="grow">
-                  <b>{e.name}</b>
+                  {e.superset && <span className="ss-tag">{ssTag(days[tab], i)}</span>}<b>{e.name}</b>
                   <div className="muted small">{e.sets} × {e.repMin === e.repMax ? e.repMin : `${e.repMin}–${e.repMax}`}{e.perSide ? '/Seite' : ''}{e.rpe ? ` · RPE ${fmt(e.rpe)}` : ''} · {e.rest} s{e.inc ? ` · +${fmt(e.inc)} kg` : ''}</div>
                   {e.orig && <div className="muted small">statt {e.orig.name}</div>}
                 </div>
                 <div className="row">
-                  <button className="iconbtn" aria-label="nach oben" disabled={i === 0} onClick={() => mut((p) => { const l = p.days[tab]; [l[i - 1], l[i]] = [l[i], l[i - 1]] })}><Icon name="up" /></button>
-                  <button className="iconbtn" aria-label="nach unten" disabled={i === days[tab].length - 1} onClick={() => mut((p) => { const l = p.days[tab]; [l[i + 1], l[i]] = [l[i], l[i + 1]] })}><Icon name="down" /></button>
+                  <button className="iconbtn" aria-label="nach oben" disabled={i === 0} onClick={() => mut((p) => { const l = p.days[tab]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; p.days[tab] = normalizeSupersets(l) })}><Icon name="up" /></button>
+                  <button className="iconbtn" aria-label="nach unten" disabled={i === days[tab].length - 1} onClick={() => mut((p) => { const l = p.days[tab]; [l[i + 1], l[i]] = [l[i], l[i + 1]]; p.days[tab] = normalizeSupersets(l) })}><Icon name="down" /></button>
                 </div>
               </div>
               <div className="row wrap" style={{ marginTop: 8 }}>
                 <button className="btn xs" onClick={() => setEdit({ day: tab, i })}><Icon name="edit" size={14} /> Bearbeiten</button>
                 <button className="btn xs" onClick={() => setSwap({ day: tab, i })}><Icon name="swap" size={14} /> Tauschen</button>
-                <button className="btn xs ghost danger" onClick={() => confirm(`„${e.name}“ entfernen?`) && mut((p) => { p.days[tab].splice(i, 1) })}>Entfernen</button>
+                <button className="btn xs ghost danger" onClick={() => confirm(`„${e.name}“ entfernen?`) && mut((p) => { p.days[tab].splice(i, 1); p.days[tab] = normalizeSupersets(p.days[tab]) })}>Entfernen</button>
               </div>
+            </div>
+            {i < days[tab].length - 1 && (
+              <button
+                className={`joinbtn ${isJoined(days[tab], i) ? 'on' : ''}`}
+                aria-pressed={isJoined(days[tab], i)}
+                onClick={() => mut((p) => { p.days[tab] = setJoin(p.days[tab], i, !isJoined(p.days[tab], i)) })}
+              >
+                <Icon name="link" size={14} /> {isJoined(days[tab], i) ? 'Supersatz lösen' : 'Mit nächster Übung als Supersatz verbinden'}
+              </button>
+            )}
             </div>
           ))}
           <button className="btn block" onClick={() => setAdding(tab)}>+ Übung hinzufügen</button>

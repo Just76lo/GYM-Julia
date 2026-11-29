@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
-import { db, startNewCycle } from '../data/db'
+import { db, startNewCycle, today } from '../data/db'
+import { normalizeSettings } from '../data/settings'
 import { isoDate, parseDate } from '../logic/periodization'
 import { fmt } from '../logic/progression'
 import { analyzeCycle } from '../logic/stats'
@@ -72,7 +73,8 @@ export function Review() {
 
       <h2>Zusammenfassung</h2>
       <button className="btn block" onClick={async () => {
-        const text = buildSummary(data.plan, data.sessions, bw, report, data.cyc.startDate)
+        const food = await db.food.toArray()
+        const text = buildSummary(data.plan, data.sessions, bw, report, data.cyc.startDate, { food, goal: normalizeSettings(settings).proteinGoal, today: today() })
         setMsg((await copyText(text)) ? 'Zusammenfassung in die Zwischenablage kopiert.' : 'Kopieren nicht möglich.')
       }}><Icon name="copy" /> Zusammenfassung kopieren</button>
       {msg && <div className="banner ok" style={{ marginTop: 8 }}>{msg}</div>}

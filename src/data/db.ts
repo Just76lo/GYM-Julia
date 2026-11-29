@@ -7,27 +7,11 @@ import { emptyComplaints } from '../logic/types'
 import type { DayId, ExerciseLog, Plan, Session } from '../logic/types'
 import { type LibExercise, baseLibrary } from './library'
 import { makeDefaultPlan } from './plan'
+import { DEFAULT_PROFILE, needsUpgrade, normalizeSettings, type Settings } from './settings'
+import type { FoodRow } from '../logic/protein'
 
-export interface Settings {
-  key: 'main'
-  /** Montag der ersten Zykluswoche */
-  startDate: string
-  activePlanId: number
-  cycleId: number
-  /** Ziel-Körpergewicht in kg, leer = kein Ziel */
-  goalKg?: number
-  /** Standardwoche (Mo–So) */
-  defaultWeek: DayKind[]
-  /** Profil für den Ernährungshinweis */
-  heightCm: number
-  profileKg: number
-  kcalMin: number
-  kcalMax: number
-  proteinMin: number
-  proteinMax: number
-}
-
-export const DEFAULT_PROFILE = { heightCm: 160, profileKg: 56, kcalMin: 2000, kcalMax: 2200, proteinMin: 100, proteinMax: 110 }
+export type { Settings }
+export { DEFAULT_PROFILE }
 
 export interface Cycle {
   id?: number
@@ -60,6 +44,7 @@ class GymDb extends Dexie {
   custom!: Table<LibExercise, string>
   videos!: Table<VideoRow, number>
   schedule!: Table<ScheduleRow, string>
+  food!: Table<FoodRow, number>
 
   constructor() {
     super('gym-julia')
@@ -73,6 +58,13 @@ class GymDb extends Dexie {
       videos: '++id, exId',
       schedule: 'date',
     })
+    // Version 2 (Update): Protein-Einträge. Alle bestehenden Tabellen und Zeilen bleiben unverändert,
+    // die Einstellungen werden nur um neue Felder ergänzt.
+    this.version(2)
+      .stores({ food: '++id, date' })
+      .upgrade(async (tx) => {
+        await tx.table('settings').toCollection().modify((s) => { Object.assign(s, normalizeSettings(s)) })
+      })
   }
 }
 
@@ -82,7 +74,12 @@ export const today = (): string => isoDate(new Date())
 
 /** Legt Standardplan, Zyklus und Einstellungen beim ersten Start an. */
 export async function ensureInit(): Promise<void> {
-  if (await db.settings.get('main')) return
+  const existing = await db.settings.get('main')
+  if (existing) {
+    // Sicherheitsnetz, falls Einstellungen (z. B. aus einem älteren Backup) neue Felder noch nicht haben
+    if (needsUpgrade(existing)) await db.settings.put(normalizeSettings(existing))
+    return
+  }
   await db.transaction('rw', db.settings, db.plans, db.cycles, async () => {
     if (await db.settings.get('main')) return
     const planId = (await db.plans.add(makeDefaultPlan())) as number
@@ -90,7 +87,7 @@ export async function ensureInit(): Promise<void> {
     monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
     const startDate = isoDate(monday)
     const cycleId = (await db.cycles.add({ startDate, planId, createdAt: today() })) as number
-    await db.settings.add({ key: 'main', startDate, activePlanId: planId, cycleId, defaultWeek: [...DEFAULT_WEEK], ...DEFAULT_PROFILE })
+    await db.settings.add(normalizeSettings({ key: 'main', startDate, activePlanId: planId, cycleId, defaultWeek: [...DEFAULT_WEEK] }))
   })
 }
 
@@ -103,8 +100,8 @@ export async function startNewCycle(startDate: string, planId?: number): Promise
 }
 
 /** Alle abgeschlossenen Einheiten (alle Zyklen) nach Übung gruppiert, älteste zuerst. */
-export async function historyByPid(): Promise<Record<string, ExerciseLog[]>> {
-  const all = (await db.sessions.toArray()).filter((s) => s.finished).sort((a, b) => a.date.localeCompare(b.date) || (a.id ?? 0) - (b.id ?? 0))
+export async function historyByPid(excludeSessionId?: number): Promise<Record<string, ExerciseLog[]>> {
+  const all = (await db.sessions.toArray()).filter((s) => s.finished && s.id !== excludeSessionId).sort((a, b) => a.date.localeCompare(b.date) || (a.id ?? 0) - (b.id ?? 0))
   const out: Record<string, ExerciseLog[]> = {}
   for (const s of all) {
     for (const e of s.entries) if (e.sets.some((x) => x.done)) (out[e.pid] ??= []).push({ ...e, date: e.date ?? s.date })
@@ -212,7 +209,7 @@ export async function exportAll(includeVideos: boolean): Promise<string> {
   )
   const dump = {
     app: APP_ID,
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     settings: await db.settings.toArray(),
     plans: await db.plans.toArray(),
@@ -221,6 +218,7 @@ export async function exportAll(includeVideos: boolean): Promise<string> {
     bodyweights: await db.bodyweights.toArray(),
     custom: await db.custom.toArray(),
     schedule: await db.schedule.toArray(),
+    food: await db.food.toArray(),
     videos: vids,
   }
   return JSON.stringify(dump)
@@ -241,13 +239,14 @@ export async function importAll(text: string): Promise<void> {
   )
   await db.transaction('rw', db.tables, async () => {
     await Promise.all(db.tables.map((t) => t.clear()))
-    await db.settings.bulkAdd(d.settings)
+    await db.settings.bulkAdd(d.settings.map(normalizeSettings))
     await db.plans.bulkAdd(d.plans)
     await db.cycles.bulkAdd(d.cycles ?? [])
     await db.sessions.bulkAdd(d.sessions)
     await db.bodyweights.bulkAdd(d.bodyweights ?? [])
     await db.custom.bulkAdd(d.custom ?? [])
     await db.schedule.bulkAdd(d.schedule ?? [])
+    await db.food.bulkAdd(d.food ?? [])
     await db.videos.bulkAdd(vids)
   })
 }

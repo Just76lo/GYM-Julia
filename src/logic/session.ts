@@ -95,6 +95,7 @@ export function prescribeOne(base: PlanExercise, ctx: BuildCtx, extra = false): 
     hints,
     perSide: ex.perSide,
     extra,
+    ...(ex.superset ? { superset: ex.superset } : {}),
   }
 }
 

@@ -21,6 +21,9 @@ describe('Start: komplett leer', () => {
     expect(s.goalKg).toBeUndefined()
     expect(s.defaultWeek).toEqual(['tag1', 'tag2', 'rest', 'tag3', 'rest', 'rest', 'rest'])
     expect([s.heightCm, s.profileKg, s.kcalMin, s.kcalMax, s.proteinMin, s.proteinMax]).toEqual([160, 56, 2000, 2200, 100, 110])
+    expect([s.barKg, s.proteinGoal, s.kcalGoal, s.warmupOff]).toEqual([20, 105, 2100, []])
+    expect(s.plates).toEqual([25, 20, 15, 10, 5, 2.5, 1.25])
+    expect(await db.food.count()).toBe(0)
   })
   it('ensureInit ist idempotent', async () => {
     await ensureInit(); await ensureInit()
@@ -110,6 +113,28 @@ describe('Backup', () => {
     expect((await db.sessions.toArray())[0].notes).toBe('Test')
     expect((await db.settings.get('main'))!.goalKg).toBe(58)
     expect(await db.bodyweights.count()).toBe(1)
+  })
+  it('Backup enthält Protein-Einträge und die neuen Einstellungen', async () => {
+    await ensureInit()
+    await db.food.add({ date: MON, name: 'Skyr 250 g', protein: 28 })
+    await db.settings.update('main', { barKg: 15, plates: [20, 10], warmupOff: ['Barbell_Full_Squat'], proteinGoal: 110 })
+    const dump = await exportAll(false)
+    await wipeAll()
+    await importAll(dump)
+    expect(await db.food.count()).toBe(1)
+    expect(await db.settings.get('main')).toMatchObject({ barKg: 15, plates: [20, 10], warmupOff: ['Barbell_Full_Squat'], proteinGoal: 110 })
+  })
+  it('Backup aus der Zeit vor dem Update lässt sich importieren (neue Felder werden ergänzt)', async () => {
+    await ensureInit()
+    const dump = JSON.parse(await exportAll(false))
+    dump.version = 1
+    delete dump.food
+    for (const s of dump.settings) for (const k of ['barKg', 'plates', 'warmupOff', 'proteinGoal', 'kcalGoal', 'favorites']) delete s[k]
+    await wipeAll()
+    await importAll(JSON.stringify(dump))
+    const s = (await db.settings.get('main'))!
+    expect([s.barKg, s.proteinGoal, s.kcalGoal]).toEqual([20, 105, 2100])
+    expect(s.favorites).toHaveLength(8)
   })
   it('lehnt fremde Backups ab (z. B. aus der Original-App)', async () => {
     await expect(importAll(JSON.stringify({ app: 'kraft-app', sessions: [], settings: [], plans: [] }))).rejects.toThrow()

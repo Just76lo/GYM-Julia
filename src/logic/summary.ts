@@ -1,6 +1,7 @@
 import { weeklyAverages, type BwEntry } from './bodyweight'
 import { CYCLE_WEEKS } from './periodization'
 import { describeSets, doneSets, fmt } from './progression'
+import { avgProtein, type FoodRow } from './protein'
 import type { CycleReport } from './stats'
 import { DAY_IDS, type Plan, type PlanExercise, type Session } from './types'
 
@@ -14,6 +15,7 @@ export function buildSummary(
   bodyweights: BwEntry[],
   report: CycleReport | null,
   startDate: string,
+  protein?: { food: FoodRow[]; goal: number; today: string },
 ): string {
   const L: string[] = []
   const done = sessions.filter((s) => s.finished).sort((a, b) => a.date.localeCompare(b.date) || (a.id ?? 0) - (b.id ?? 0))
@@ -45,6 +47,12 @@ export function buildSummary(
   L.push(`KÖRPERGEWICHT (Wochenschnitte${report?.goal ? `, Ziel ${fmt(report.goal)} kg` : ''})`)
   const w = weeklyAverages(bodyweights).slice(-CYCLE_WEEKS)
   L.push(w.length ? w.map((x) => `${x.weekStart}: ${fmt(x.avg)} kg`).join(' · ') : 'Keine Einträge')
+  if (protein) {
+    const a = avgProtein(protein.food, protein.today, 7)
+    L.push('')
+    L.push('PROTEIN (letzte 7 Tage)')
+    L.push(a.days ? `Ø ${fmt(a.avg, 0)} g pro Tag (Ziel ${protein.goal} g, ${a.days} von 7 Tagen erfasst)` : `Keine Einträge (Ziel ${protein.goal} g)`)
+  }
   L.push('')
   L.push('BESCHWERDEN (Skala 0–10)')
   const max = done.reduce((m, s) => Math.max(m, s.complaints.level), 0)

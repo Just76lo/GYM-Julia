@@ -96,3 +96,6 @@ export function download(name: string, text: string | Blob, type = 'application/
 }
 
 export const asset = (p: string) => `${import.meta.env.BASE_URL}${p}`
+
+/** Aktuelle Zeit in ms (als Funktion, damit Event-Handler sie ohne Render-Seiteneffekt nutzen) */
+export const nowMs = (): number => Date.now()

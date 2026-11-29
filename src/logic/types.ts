@@ -25,6 +25,8 @@ export interface PlanExercise {
   startWeight?: number
   /** Überschreibung in den Kraft-Blöcken (Woche 5–11) */
   kraft?: RepOverride
+  /** Supersatz-Gruppe: Übungen mit gleicher ID direkt hintereinander werden abwechselnd trainiert */
+  superset?: string
   /** Ursprüngliche Planübung, falls gegen eine Alternative getauscht */
   orig?: Omit<PlanExercise, 'orig'>
 }
@@ -63,7 +65,10 @@ export interface ExerciseLog {
   reduced: boolean
   block: BlockId
   perSide?: boolean
+  /** Arbeitssätze. Aufwärmsätze stehen bewusst NICHT hier, damit sie nie in Progression, Volumen, Rekorde oder Muskel-Übersicht einfließen. */
   sets: SetLog[]
+  /** Abgehakte Aufwärmsätze (Reihenfolge 40 %, 60 %, 80 %) */
+  warmupDone?: boolean[]
   /** Datum der Einheit (nur beim Lesen aus dem Verlauf ergänzt) */
   date?: string
 }
@@ -111,6 +116,7 @@ export interface Prescribed {
   hints: string[]
   perSide?: boolean
   extra?: boolean
+  superset?: string
 }
 
 export const emptyComplaints = (): Complaints => ({ level: 0, text: '' })

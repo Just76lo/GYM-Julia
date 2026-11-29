@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
 import { ensureInit } from './data/db'
 import { Body } from './ui/Body'
+import { Calendar } from './ui/Calendar'
 import { History } from './ui/History'
 import { Library } from './ui/Library'
 import { More } from './ui/More'
+import { Muscles } from './ui/Muscles'
 import { PlanEditor } from './ui/PlanEditor'
+import { Records } from './ui/Records'
 import { Review } from './ui/Review'
 import { Today } from './ui/Today'
 import { Workout } from './ui/Workout'
@@ -41,9 +44,12 @@ export default function App() {
   else if (hash === '/more') page = <More />
   else if (hash === '/plan') page = <PlanEditor />
   else if (hash === '/review') page = <Review />
+  else if (hash === '/calendar') page = <Calendar />
+  else if (hash === '/records') page = <Records />
+  else if (hash === '/muscles') page = <Muscles />
   else page = <Today />
 
-  const active = (p: string) => (p === '/' ? ['/', ''].includes(hash) || !!m : hash === p || (p === '/more' && ['/plan', '/review'].includes(hash)))
+  const active = (p: string) => (p === '/' ? ['/', '', '/calendar'].includes(hash) || !!m : hash === p || (p === '/more' && ['/plan', '/review', '/records', '/muscles'].includes(hash)))
 
   return (
     <div className="app">

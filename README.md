@@ -14,6 +14,14 @@ kein Backend, kein Login, keine API-Keys, keine Kosten. Es gehen keine Daten ins
 - **Verlauf** mit Diagrammen (Gewicht, geschätztes 1RM nach Epley, Volumen)
 - **Körpergewicht** mit Wochenschnitt und frei einstellbarem Ziel
 - **Übungsbibliothek** mit 880+ Übungen, Demo-Bildern, deutschen Anleitungen für die Planübungen, Suche und Filter, eigene Videos
+- **Scheibenrechner**: Bei Langhantel-Übungen zeigt das Scheiben-Symbol neben dem Gewicht, welche Scheiben pro Seite aufgelegt werden (Grafik und Text). Stangengewicht (10/15/20 kg) und verfügbare Scheiben sind einstellbar, nicht exakt mögliche Gewichte zeigen das nächstmögliche
+- **Aufwärmsätze automatisch** für Hip Thrust, Kniebeuge, Rumänisches Kreuzheben und Bankdrücken (40 % × 8, 60 % × 5, 80 % × 2, auf 2,5 kg gerundet, mindestens Stange). Sie zählen nicht für Progression, Volumen, Bestleistungen und Muskel-Übersicht und sind pro Übung abschaltbar
+- **Protein-Zähler** mit Tagesziel (Standard 105 g, optional kcal), Schnell-Favoriten, freier Eingabe, Fortschrittsring und 7-Tage-Verlauf auf „Heute“. Der 7-Tage-Schnitt steht in „Zusammenfassung kopieren“
+- **Bestleistungen**: automatische Erkennung (Gewicht, Wiederholungen bei gleichem Gewicht, geschätztes 1RM) mit kurzer Einblendung nach dem Satz und eigener Liste
+- **Muskel-Übersicht**: Körpergrafik vorne/hinten, Sätze pro Muskelgruppe (Hauptmuskel 1, Hilfsmuskel 0,5) mit Richtwerten, diese Woche / letzte Woche / 4-Wochen-Schnitt
+- **Wochenziel und Streak**: Ziel = geplante Einheiten der Woche (eine 2-Tage-Woche hat Ziel 2), Streak = Wochen in Folge mit erfülltem Ziel
+- **Supersätze** im Plan-Editor: Übungen verbinden, im Training abwechselnd A1, A2, A1, A2 …, Pause erst nach der letzten Übung der Runde
+- **Kalender**: Monatsansicht mit farbigen Punkten je Tag (gefüllt = erledigt, hohl = geplant), Tag antippen für Details, Wischen wechselt den Monat
 - **Plan-Editor** mit Versionen und Vorlagen, **Auswertung** mit „Zusammenfassung kopieren“, **Backup** (Export/Import als JSON)
 - **Ernährungshinweis**: ca. 2.000–2.200 kcal und 100–110 g Protein (bei 160 cm, 56 kg), im Profil anpassbar
 - Heller Modus als Standard, Dark Mode per Schalter unter „Mehr“
@@ -60,7 +68,7 @@ npm run typecheck
 npm run build      # Produktions-Build nach dist/
 ```
 
-Stack: React, TypeScript, Vite, Dexie (IndexedDB), Recharts, vite-plugin-pwa. Datenbank-Name `gym-julia` (getrennt von anderen Apps unter derselben Domain).
+Stack: React, TypeScript, Vite, Dexie (IndexedDB), Recharts, vite-plugin-pwa. Datenbank-Name `gym-julia` (getrennt von anderen Apps unter derselben Domain). Schema-Änderungen laufen über Dexie-Versionen mit Migration (aktuell Version 2); bestehende Daten bleiben beim Update erhalten.
 
 ## Veröffentlichung (GitHub Pages)
 

@@ -18,16 +18,18 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 }
 
 export function Stepper({
-  label, value, step, onChange, min = 0, max = 9999, decimals = 1,
+  label, value, step, onChange, min = 0, max = 9999, decimals = 1, labelExtra,
 }: {
   label: string; value: number | ''; step: number; onChange: (v: number) => void; min?: number; max?: number; decimals?: number
+  /** kleines Element neben dem Label, z. B. der Scheibenrechner */
+  labelExtra?: ReactNode
 }) {
   const [txt, setTxt] = useState<string | null>(null)
   const num = value === '' ? 0 : value
   const clamp = (v: number) => Math.min(max, Math.max(min, Math.round(v * 100) / 100))
   return (
     <div className="stepper">
-      <small>{label}</small>
+      {labelExtra ? <div className="lbl"><small>{label}</small>{labelExtra}</div> : <small>{label}</small>}
       <div className="ctl">
         <button type="button" aria-label="weniger" onClick={() => onChange(clamp(num - step))}>−</button>
         <input

@@ -3,7 +3,12 @@ import { activeSessionFor, createSession, setDayKind, today } from '../data/db'
 import { BLOCKS, CYCLE_WEEKS, blockForWeek, parseDate, weekOfCycle } from '../logic/periodization'
 import { dayOfKind, kindLabel, kindOfDay, nextDueDay, ROTATION, twoDayOn } from '../logic/schedule'
 import { DAY_TITLES } from '../data/plan'
+import { Icon } from './icons'
 import { go, unlockAudio } from './util'
+import { ProteinCard } from './Protein'
+import { streak, weekGoal } from '../logic/goals'
+import { mondayOf } from '../logic/schedule'
+import { normalizeSettings } from '../data/settings'
 import { NutritionCard as Nutrition } from './Nutrition'
 import { useSchedule } from './useSchedule'
 import { WeekPlan } from './WeekPlan'
@@ -14,7 +19,8 @@ export function Today() {
   const [busy, setBusy] = useState(false)
   if (!state) return <p className="muted">Lade …</p>
 
-  const { settings, sctx, getKind, sessions } = state
+  const { settings: rawSettings, sctx, getKind, sessions } = state
+  const settings = normalizeSettings(rawSettings)
   const t = today()
   const kind = getKind(t)
   const day = dayOfKind(kind)
@@ -25,6 +31,8 @@ export function Today() {
   const finishedCycle = cycleWeek > CYCLE_WEEKS
   const notStarted = cycleWeek < 1
   const blocked = busy || finishedCycle || notStarted
+  const goal = weekGoal(sctx, sessions, mondayOf(t))
+  const streakN = streak(sctx, sessions, t)
 
   const sessionToday = (d: DayId) => sessions.find((s) => s.cycleId === settings.cycleId && s.date === t && s.day === d)
   const suggestion = nextDueDay(sessions.filter((s) => s.finished))
@@ -109,9 +117,37 @@ export function Today() {
         </div>
       </div>
 
+      <GoalCard goal={goal} streakN={streakN} />
+
+      <h2>Protein</h2>
+      <ProteinCard s={settings} />
+
       <WeekPlan state={state} today={t} />
       <h2>Ernährung</h2>
       <Nutrition s={settings} />
     </>
+  )
+}
+
+/** Wochenziel („2 von 3 Einheiten“) und Streak (Wochen in Folge) */
+function GoalCard({ goal, streakN }: { goal: { target: number; done: number; met: boolean }; streakN: number }) {
+  return (
+    <div className={`card goal ${goal.met ? 'met' : ''}`}>
+      <div className="row spread">
+        <div>
+          <b>Wochenziel</b>
+          <div className="muted small">
+            {goal.target === 0 ? 'Diese Woche ist keine Einheit geplant.' : goal.met ? `Erreicht: ${goal.done} von ${goal.target} Einheiten` : `${goal.done} von ${goal.target} Einheiten`}
+          </div>
+        </div>
+        <button className="btn xs" onClick={() => go('/calendar')}><Icon name="calendar" size={14} /> Kalender</button>
+      </div>
+      {goal.target > 0 && (
+        <div className="goal-dots" aria-hidden="true">
+          {Array.from({ length: Math.max(goal.target, goal.done) }, (_, i) => <span key={i} className={i < goal.done ? 'on' : ''} />)}
+        </div>
+      )}
+      <div className="streak"><Icon name="flame" size={18} /> {streakN === 1 ? '1 Woche' : `${streakN} Wochen`} in Folge{streakN === 0 ? ' – starte deine Serie mit dem Wochenziel' : ''}</div>
+    </div>
   )
 }

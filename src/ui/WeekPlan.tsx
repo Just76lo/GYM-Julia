@@ -23,7 +23,7 @@ export function WeekPlan({ state, today }: { state: ScheduleState; today: string
 
   return (
     <>
-      <div className="row spread" style={{ marginTop: 18 }}>
+      <div className="row spread" style={{ marginTop: 18, flexWrap: 'wrap' }}>
         <h2 style={{ margin: 0 }}>Wochenplan</h2>
         <div className="row">
           <button className="iconbtn" aria-label="Vorherige Woche" onClick={() => setOffset(offset - 1)}><Icon name="back" /></button>
